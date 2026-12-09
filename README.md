@@ -60,6 +60,39 @@ SIMULAZIONE1/
 - Certificato HTTPS di sviluppo considerato attendibile, una volta sola: `dotnet dev-certs https --trust`
 - Facoltativi: VS Code con l'estensione REST Client (oppure Rider o Postman) per provare le API, DBeaver per consultare il database
 
+## Clonare il progetto
+
+```bash
+git clone https://github.com/lauryingr/SIMULAZIONE1.git
+cd SIMULAZIONE1
+```
+
+Cosa deve fare chi clona:
+
+1. Avere Docker Desktop acceso e il .NET 10 SDK installato. Una volta sola: `dotnet dev-certs https --trust`.
+2. `cd db && docker compose up -d && cd ..`
+3. `dotnet tool restore`, poi `dotnet ef database update --project src/AcademyApp.Api`: crea le tabelle e inserisce i dati di prova.
+4. Avviare API e Client come nell'[Avvio rapido](#avvio-rapido), passi 3 e 4, oppure dall'editor come spiegato qui sotto.
+
+Non serve configurare altro: la configurazione dell'API è già nel repository.
+
+### Da Rider
+
+1. **File → Open** e scegli `SIMULAZIONE1.slnx`. Rider scarica da solo i pacchetti NuGet.
+2. Apri il terminale integrato (**View → Tool Windows → Terminal**) e lancia i comandi dei passi 2 e 3.
+3. In alto a destra, nel menu delle configurazioni, scegli `AcademyApp.Api: https` e premi ▶︎. Aspetta che nella console compaia "Now listening on".
+4. Scegli `AcademyApp.Client: https` e premi ▶︎. Le due configurazioni possono restare avviate insieme. Se il browser non si apre da solo, vai su https://localhost:7137.
+5. Per provare le API apri `src/AcademyApp.Api/AcademyApp.Api.http` e premi ▶︎ accanto a una richiesta. Il file è scritto per REST Client di VS Code: se Rider non riconosce il token preso dalla login (`{{loginReferente.response.body.token}}`) e la richiesta dà 401, sostituisci la variabile con il token copiato dalla risposta della login.
+
+### Da VS Code
+
+1. **File → Open Folder** e scegli la cartella `SIMULAZIONE1`.
+2. Installa le estensioni **C# Dev Kit** (Microsoft) e **REST Client** (Huachao Mao).
+3. Apri il terminale (**Terminal → New Terminal**) e lancia i comandi dei passi 2 e 3.
+4. Nello stesso terminale avvia l'API: `dotnet run --project src/AcademyApp.Api --launch-profile https`. Aspetta "Now listening on".
+5. Apri un secondo terminale (il **+** nel pannello del terminale) e avvia il Client: `dotnet run --project src/AcademyApp.Client --launch-profile https`. Poi apri https://localhost:7137.
+6. Per provare le API apri `src/AcademyApp.Api/AcademyApp.Api.http`: sopra ogni richiesta c'è **Send Request**. Lancia prima le due login, le altre richieste prendono il token dalla loro risposta.
+
 ## Avvio rapido
 
 Dalla cartella del progetto:

@@ -76,7 +76,7 @@ Criteri di successo solidi ti permettono di iterare in autonomia. Criteri deboli
 - `query-endpoint.md`: le query SQL di ogni endpoint, da tradurre in EF Core.
 - `avvio-e-test.md`: porte, ordine di avvio dei servizi, prove di ogni funzione (interfaccia e REST Client), come riportare il db al seed, problemi comuni.
 
-Nella cartella principale `README.md`: presentazione, funzionalità per ruolo, stack, avvio rapido, credenziali di test, pagine, elenco API, regole principali, scostamenti, limite noto.
+Nella cartella principale `README.md`: presentazione, funzionalità per ruolo, stack, come clonare e avviare (anche da Rider e VS Code), avvio rapido, credenziali di test, pagine, elenco API, regole principali, scostamenti, limite noto.
 
 **Stack**
 
