@@ -1,0 +1,89 @@
+@page "/dipendenti/nuovo"
+@attribute [Authorize(Roles = "Referente")]
+@inject UtentiService UtentiService
+@inject ISnackbar Snackbar
+
+<PageTitle>Nuovo dipendente - Academy</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Nuovo dipendente</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="7">
+        <MudCard Elevation="1">
+            @* Stesse regole del DTO condiviso con l'API: il controllo qui è solo per comodità,
+               quello che conta lo rifà l'API. *@
+            <EditForm Model="modello" OnValidSubmit="Salva">
+                <DataAnnotationsValidator />
+                <MudCardContent>
+                    @if (errore != null)
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true">@errore</MudAlert>
+                    }
+
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="modello.Nome" For="@(() => modello.Nome)"
+                                          Label="Nome" Variant="Variant.Outlined" Disabled="inCorso" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="modello.Cognome" For="@(() => modello.Cognome)"
+                                          Label="Cognome" Variant="Variant.Outlined" Disabled="inCorso" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="modello.Email" For="@(() => modello.Email)"
+                                          Label="Email" InputType="InputType.Email" Variant="Variant.Outlined"
+                                          Disabled="inCorso" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="modello.Password" For="@(() => modello.Password)"
+                                          Label="Password" Variant="Variant.Outlined"
+                                          InputType="@(mostraPassword ? InputType.Text : InputType.Password)"
+                                          Adornment="Adornment.End"
+                                          AdornmentIcon="@(mostraPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                          OnAdornmentClick="() => mostraPassword = !mostraPassword"
+                                          AdornmentAriaLabel="Mostra o nascondi la password"
+                                          HelperText="La comunicherai al dipendente per il primo accesso"
+                                          Disabled="inCorso" />
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-4">
+                        Il nuovo utente avrà il ruolo Dipendente.
+                    </MudText>
+                </MudCardContent>
+
+                <MudCardActions Class="px-4 pb-4">
+                    <MudButton Href="dipendenti" Variant="Variant.Text" Disabled="inCorso">Torna all'elenco</MudButton>
+                    <MudSpacer />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.PersonAdd" Disabled="inCorso">
+                        @(inCorso ? "Salvataggio..." : "Crea dipendente")
+                    </MudButton>
+                </MudCardActions>
+            </EditForm>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private RegisterRequest modello = new();
+    private string? errore;
+    private bool inCorso;
+    private bool mostraPassword;
+
+    private async Task Salva()
+    {
+        inCorso = true;
+        errore = null;
+
+        errore = await UtentiService.RegistraDipendenteAsync(modello);
+
+        inCorso = false;
+        if (errore == null)
+        {
+            Snackbar.Add($"Dipendente {modello.Nome} {modello.Cognome} creato.", Severity.Success);
+            // Form vuoto, pronto per il prossimo inserimento.
+            modello = new RegisterRequest();
+        }
+    }
+}

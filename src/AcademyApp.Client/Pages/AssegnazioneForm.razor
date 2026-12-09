@@ -1,0 +1,213 @@
+@page "/assegnazioni/nuova"
+@page "/assegnazioni/{Id:int}"
+@attribute [Authorize(Roles = "Referente")]
+@inject AssegnazioniService AssegnazioniService
+@inject CorsiService CorsiService
+@inject UtentiService UtentiService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+@* Nuova assegnazione (/assegnazioni/nuova): uno o più dipendenti. Con più dipendenti si usa
+   la massiva (tutto o niente). Modifica (/assegnazioni/{id}): un solo dipendente. *@
+<PageTitle>@(InModifica ? "Modifica assegnazione" : "Nuova assegnazione") - Academy</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">@(InModifica ? "Modifica assegnazione" : "Nuova assegnazione")</MudText>
+
+@if (caricamento)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else if (bloccata != null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">@bloccata</MudAlert>
+    <MudButton Href="assegnazioni" Variant="Variant.Text">Torna alle assegnazioni</MudButton>
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="1">
+                <MudCardContent>
+                    @if (errore != null)
+                    {
+                        <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true">@errore</MudAlert>
+                    }
+                    @if (attuale != null)
+                    {
+                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-4">
+                            <StatoAssegnazione Stato="@attuale.Stato" />
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                Assegnata il @attuale.DataAssegnazione.ToString("dd/MM/yyyy"). Salvando torna "Assegnato".
+                            </MudText>
+                        </MudStack>
+                    }
+
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12">
+                            @* Si propongono solo i corsi attivi: un corso non attivo non si assegna. *@
+                            <MudSelect T="int" @bind-Value="corsoId" Label="Corso" Variant="Variant.Outlined" Disabled="inCorso"
+                                       ToStringFunc="@(id => corsi.FirstOrDefault(c => c.CorsoId == id)?.Titolo ?? "")">
+                                @foreach (var corso in corsi)
+                                {
+                                    <MudSelectItem T="int" Value="@corso.CorsoId">
+                                        @corso.Titolo (@corso.Categoria, @corso.DurataOre ore)@(corso.Attivo ? "" : " - non attivo")
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12">
+                            @if (InModifica)
+                            {
+                                <MudSelect T="int" @bind-Value="dipendenteId" Label="Dipendente" Variant="Variant.Outlined" Disabled="inCorso"
+                                           ToStringFunc="@NomeDipendente">
+                                    @foreach (var dipendente in dipendenti)
+                                    {
+                                        <MudSelectItem T="int" Value="@dipendente.UtenteId">@dipendente.Cognome @dipendente.Nome</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
+                            else
+                            {
+                                <MudSelect T="int" MultiSelection="true" SelectAll="true" SelectAllText="Tutti i dipendenti"
+                                           @bind-SelectedValues="dipendentiScelti" Label="Dipendenti" Variant="Variant.Outlined"
+                                           Disabled="inCorso" ToStringFunc="@NomeDipendente"
+                                           HelperText="Puoi sceglierne più di uno: se anche uno solo non va bene non viene assegnato a nessuno.">
+                                    @foreach (var dipendente in dipendenti)
+                                    {
+                                        <MudSelectItem T="int" Value="@dipendente.UtenteId">@dipendente.Cognome @dipendente.Nome</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudDatePicker Editable="true" @bind-Date="dataScadenza" Label="Data di scadenza" Variant="Variant.Outlined"
+                                           MinDate="DateTime.Today" DateFormat="dd/MM/yyyy" Disabled="inCorso" />
+                        </MudItem>
+                    </MudGrid>
+                </MudCardContent>
+
+                <MudCardActions Class="px-4 pb-4">
+                    <MudButton Href="assegnazioni" Variant="Variant.Text" Disabled="inCorso">Torna alle assegnazioni</MudButton>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="inCorso" OnClick="Salva">
+                        @(inCorso ? "Salvataggio..." : InModifica ? "Salva modifiche" : "Assegna")
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool InModifica => Id != null;
+
+    private List<CorsoResponse> corsi = [];
+    private List<UtenteResponse> dipendenti = [];
+    private AssegnazioneResponse? attuale;
+
+    private int corsoId;
+    private int dipendenteId;
+    private IReadOnlyCollection<int> dipendentiScelti = [];
+    private DateTime? dataScadenza;
+
+    private string? errore;
+    private string? bloccata;   // messaggio al posto del form (non trovata, non modificabile)
+    private bool caricamento = true;
+    private bool inCorso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (datiCorsi, erroreCorsi) = await CorsiService.GetCorsiAsync(null, null);
+        var (datiDipendenti, erroreDipendenti) = await UtentiService.GetDipendentiAsync();
+        dipendenti = datiDipendenti ?? [];
+        errore = erroreCorsi ?? erroreDipendenti;
+
+        if (InModifica)
+        {
+            var (assegnazione, erroreAssegnazione) = await AssegnazioniService.GetAssegnazioneAsync(Id!.Value);
+            if (assegnazione == null)
+            {
+                bloccata = erroreAssegnazione;
+            }
+            else if (assegnazione.Stato == "Completato" || assegnazione.Stato == "Annullato")
+            {
+                bloccata = "Un'assegnazione completata o annullata non si può modificare.";
+            }
+            else
+            {
+                attuale = assegnazione;
+                corsoId = assegnazione.CorsoId;
+                dipendenteId = assegnazione.DipendenteId;
+                dataScadenza = assegnazione.DataScadenza.ToDateTime(TimeOnly.MinValue);
+            }
+        }
+
+        // Corsi attivi; in modifica anche quello attuale se nel frattempo è stato disattivato
+        // (così si vede quale era: salvando, l'API risponde che non è attivo).
+        corsi = (datiCorsi ?? []).Where(c => c.Attivo || c.CorsoId == attuale?.CorsoId).ToList();
+
+        caricamento = false;
+    }
+
+    private string NomeDipendente(int id)
+    {
+        var dipendente = dipendenti.FirstOrDefault(d => d.UtenteId == id);
+        return dipendente == null ? "" : $"{dipendente.Cognome} {dipendente.Nome}";
+    }
+
+    private async Task Salva()
+    {
+        // Gli stessi controlli li fa l'API: qui servono solo a dare subito il messaggio.
+        var scelti = dipendentiScelti.ToList();
+        if (corsoId == 0)
+        {
+            errore = "Scegli un corso.";
+            return;
+        }
+        if (InModifica ? dipendenteId == 0 : scelti.Count == 0)
+        {
+            errore = "Scegli almeno un dipendente.";
+            return;
+        }
+        if (dataScadenza == null)
+        {
+            errore = "Scegli la data di scadenza.";
+            return;
+        }
+
+        inCorso = true;
+        errore = null;
+        var data = DateOnly.FromDateTime(dataScadenza.Value);
+        string messaggio;
+
+        if (InModifica)
+        {
+            var richiesta = new AssegnazioneRequest { CorsoId = corsoId, DipendenteId = dipendenteId, DataScadenza = data };
+            (_, errore) = await AssegnazioniService.ModificaAsync(Id!.Value, richiesta);
+            messaggio = "Assegnazione aggiornata.";
+        }
+        else if (scelti.Count == 1)
+        {
+            var richiesta = new AssegnazioneRequest { CorsoId = corsoId, DipendenteId = scelti[0], DataScadenza = data };
+            (_, errore) = await AssegnazioniService.CreaAsync(richiesta);
+            messaggio = "Corso assegnato.";
+        }
+        else
+        {
+            var richiesta = new AssegnazioneMassivaRequest { CorsoId = corsoId, DipendentiIds = scelti, DataScadenza = data };
+            (_, errore) = await AssegnazioniService.CreaMassivaAsync(richiesta);
+            messaggio = $"Corso assegnato a {scelti.Count} dipendenti.";
+        }
+
+        inCorso = false;
+        if (errore != null)
+        {
+            return;
+        }
+        Snackbar.Add(messaggio, Severity.Success);
+        Navigation.NavigateTo("assegnazioni");
+    }
+}

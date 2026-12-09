@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AcademyApp.Api/AcademyApp.Api.csproj" />
+    <Project Path="src/AcademyApp.Client/AcademyApp.Client.csproj" />
+    <Project Path="src/AcademyApp.Shared/AcademyApp.Shared.csproj" />
+  </Folder>
+</Solution>

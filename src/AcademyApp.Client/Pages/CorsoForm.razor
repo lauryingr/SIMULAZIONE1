@@ -1,0 +1,158 @@
+@page "/corsi/nuovo"
+@page "/corsi/{Id:int}"
+@attribute [Authorize(Roles = "Referente")]
+@inject CorsiService CorsiService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+@* Una sola pagina per nuovo corso (/corsi/nuovo) e modifica (/corsi/{id}). *@
+<PageTitle>@(InModifica ? "Modifica corso" : "Nuovo corso") - Academy</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">@(InModifica ? "Modifica corso" : "Nuovo corso")</MudText>
+
+@if (caricamento)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else if (corsoNonTrovato)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">@errore</MudAlert>
+    <MudButton Href="corsi" Variant="Variant.Text">Torna al catalogo</MudButton>
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="1">
+                <EditForm Model="modello" OnValidSubmit="Salva">
+                    <DataAnnotationsValidator />
+                    <MudCardContent>
+                        @if (errore != null)
+                        {
+                            <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true">@errore</MudAlert>
+                        }
+                        @if (InModifica && statoAttuale != null)
+                        {
+                            <MudStack Row="true" Spacing="2" Class="mb-4">
+                                <MudChip T="string" Size="Size.Small" Color="@(statoAttuale.Attivo ? Color.Success : Color.Default)">
+                                    @(statoAttuale.Attivo ? "Attivo" : "Non attivo")
+                                </MudChip>
+                                <MudChip T="string" Size="Size.Small">@statoAttuale.NumeroAssegnazioni assegnazioni</MudChip>
+                            </MudStack>
+                        }
+
+                        <MudGrid Spacing="2">
+                            <MudItem xs="12">
+                                <MudTextField @bind-Value="modello.Titolo" For="@(() => modello.Titolo)"
+                                              Label="Titolo" Variant="Variant.Outlined" Disabled="inCorso" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudTextField @bind-Value="modello.Descrizione" For="@(() => modello.Descrizione)"
+                                              Label="Descrizione" Variant="Variant.Outlined" Lines="4" Disabled="inCorso" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudSelect T="int" @bind-Value="modello.CategoriaId" For="@(() => modello.CategoriaId)"
+                                           Label="Categoria" Variant="Variant.Outlined" Disabled="inCorso"
+                                           ToStringFunc="@(id => categorie.FirstOrDefault(c => c.CategoriaId == id)?.Nome ?? "")">
+                                    @foreach (var categoria in categorie)
+                                    {
+                                        <MudSelectItem T="int" Value="@categoria.CategoriaId">@categoria.Nome</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudNumericField T="int" @bind-Value="modello.DurataOre" For="@(() => modello.DurataOre)"
+                                                 Label="Durata (ore)" Variant="Variant.Outlined" Min="0" Disabled="inCorso" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudSwitch T="bool" @bind-Value="modello.Obbligatorio" Label="Corso obbligatorio"
+                                           Color="Color.Warning" Disabled="inCorso" />
+                            </MudItem>
+                        </MudGrid>
+
+                        @if (!InModifica)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                                Il nuovo corso sarà attivo. Puoi disattivarlo dal catalogo.
+                            </MudText>
+                        }
+                    </MudCardContent>
+
+                    <MudCardActions Class="px-4 pb-4">
+                        <MudButton Href="corsi" Variant="Variant.Text" Disabled="inCorso">Torna al catalogo</MudButton>
+                        <MudSpacer />
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Save" Disabled="inCorso">
+                            @(inCorso ? "Salvataggio..." : InModifica ? "Salva modifiche" : "Crea corso")
+                        </MudButton>
+                    </MudCardActions>
+                </EditForm>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool InModifica => Id != null;
+
+    private CorsoRequest modello = new();
+    private CorsoResponse? statoAttuale;
+    private List<CategoriaResponse> categorie = [];
+    private string? errore;
+    private bool caricamento = true;
+    private bool corsoNonTrovato;
+    private bool inCorso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (dati, erroreCategorie) = await CorsiService.GetCategorieAsync();
+        categorie = dati ?? [];
+        errore = erroreCategorie;
+
+        if (InModifica)
+        {
+            var (corso, erroreCorso) = await CorsiService.GetCorsoAsync(Id!.Value);
+            if (corso == null)
+            {
+                corsoNonTrovato = true;
+                errore = erroreCorso;
+            }
+            else
+            {
+                statoAttuale = corso;
+                modello = new CorsoRequest
+                {
+                    Titolo = corso.Titolo,
+                    Descrizione = corso.Descrizione,
+                    CategoriaId = corso.CategoriaId,
+                    DurataOre = corso.DurataOre,
+                    Obbligatorio = corso.Obbligatorio
+                };
+            }
+        }
+
+        caricamento = false;
+    }
+
+    private async Task Salva()
+    {
+        inCorso = true;
+        errore = null;
+
+        var (corso, erroreSalvataggio) = InModifica
+            ? await CorsiService.ModificaCorsoAsync(Id!.Value, modello)
+            : await CorsiService.CreaCorsoAsync(modello);
+
+        inCorso = false;
+        if (erroreSalvataggio != null)
+        {
+            errore = erroreSalvataggio;
+            return;
+        }
+
+        Snackbar.Add($"Corso \"{corso!.Titolo}\" {(InModifica ? "aggiornato" : "creato")}.", Severity.Success);
+        Navigation.NavigateTo("corsi");
+    }
+}

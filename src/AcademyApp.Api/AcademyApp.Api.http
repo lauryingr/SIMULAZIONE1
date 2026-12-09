@@ -1,0 +1,374 @@
+# Prove delle API con REST Client (VS Code) o Rider.
+# Avvia prima l'API: dotnet run --project src/AcademyApp.Api --launch-profile https
+# Poi clicca "Send Request" sopra ogni richiesta. Password di tutti gli utenti di test: Password123!
+
+@baseUrl = https://localhost:7036
+
+### ---------- LOGIN ----------
+
+### Login referente (200). Lancia questa prima delle richieste da referente.
+# @name loginReferente
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "giulia.ferri@azienda.it", "password": "Password123!" }
+
+### Login dipendente (200). Lancia questa prima delle richieste da dipendente.
+# @name loginDipendente
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "luca.moretti@azienda.it", "password": "Password123!" }
+
+### Email con maiuscole diverse (200)
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "GIULIA.FERRI@azienda.it", "password": "Password123!" }
+
+### Password sbagliata (401)
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "giulia.ferri@azienda.it", "password": "sbagliata" }
+
+### Email inesistente (401, stesso messaggio della password sbagliata)
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "nessuno@azienda.it", "password": "Password123!" }
+
+### Campi vuoti (400)
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "", "password": "" }
+
+### Password mancante (400)
+POST {{baseUrl}}/api/utenti/login
+Content-Type: application/json
+
+{ "email": "giulia.ferri@azienda.it" }
+
+### ---------- PROVA DEL TOKEN ----------
+
+### Senza token (401)
+GET {{baseUrl}}/api/categorie
+
+### Con il token del referente (200): prima lancia "Login referente"
+GET {{baseUrl}}/api/categorie
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### ---------- REGISTER (solo referente) ----------
+# Prima lancia "Login referente" (e "Login dipendente" per il caso 403).
+# Ogni dipendente creato resta nel db: per rilanciare il caso 201 cambia l'email.
+
+### Referente crea un dipendente (201). Il "ruolo" nel body viene ignorato: sarà Dipendente.
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "nome": "Marta", "cognome": "Verdi", "email": "marta.verdi@azienda.it", "password": "Prova1", "ruolo": "Referente" }
+
+### Email già registrata, anche con maiuscole diverse (409)
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "nome": "Luca", "cognome": "Moretti", "email": "LUCA.MORETTI@azienda.it", "password": "Prova1" }
+
+### Email non valida (400)
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "nome": "Anna", "cognome": "Rossi", "email": "non-una-email", "password": "Prova1" }
+
+### Campi vuoti (400)
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "nome": "", "cognome": "", "email": "", "password": "" }
+
+### Dipendente prova a creare un utente (403)
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+{ "nome": "Anna", "cognome": "Rossi", "email": "anna.rossi@azienda.it", "password": "Prova1" }
+
+### Senza token (401)
+POST {{baseUrl}}/api/utenti/register
+Content-Type: application/json
+
+{ "nome": "Anna", "cognome": "Rossi", "email": "anna.rossi@azienda.it", "password": "Prova1" }
+
+### ---------- ELENCO DIPENDENTI (solo referente) ----------
+
+### Referente: i 5 dipendenti, ordinati per cognome, senza password (200)
+GET {{baseUrl}}/api/utenti/dipendenti
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Dipendente (403)
+GET {{baseUrl}}/api/utenti/dipendenti
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Senza token (401)
+GET {{baseUrl}}/api/utenti/dipendenti
+
+### ---------- CATEGORIE (qualunque utente collegato) ----------
+
+### Categorie da dipendente (200): basta il token
+GET {{baseUrl}}/api/categorie
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### ---------- CORSI (solo referente) ----------
+
+### Tutti i corsi (200), con numeroAssegnazioni
+GET {{baseUrl}}/api/corsi
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtri: corsi attivi della categoria Sicurezza (200, 3 corsi)
+GET {{baseUrl}}/api/corsi?categoriaId=1&attivo=true
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtro non valido (400)
+GET {{baseUrl}}/api/corsi?attivo=boh
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Corsi da dipendente (403)
+GET {{baseUrl}}/api/corsi
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Dettaglio corso 7 (200)
+GET {{baseUrl}}/api/corsi/7
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Dettaglio corso inesistente (404)
+GET {{baseUrl}}/api/corsi/999
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Crea corso (201). Prendi il corsoId dalla risposta per le richieste sotto.
+# @name nuovoCorso
+POST {{baseUrl}}/api/corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "titolo": "Corso di prova", "descrizione": "Descrizione di prova", "categoriaId": 3, "durataOre": 5, "obbligatorio": true }
+
+### Crea corso non valido (400)
+POST {{baseUrl}}/api/corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "titolo": "", "descrizione": "", "categoriaId": 0, "durataOre": 0 }
+
+### Crea corso con categoria inesistente (400)
+POST {{baseUrl}}/api/corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "titolo": "T", "descrizione": "D", "categoriaId": 99, "durataOre": 1 }
+
+### Modifica il corso appena creato (200)
+PUT {{baseUrl}}/api/corsi/{{nuovoCorso.response.body.corsoId}}
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "titolo": "Corso modificato", "descrizione": "Nuova descrizione", "categoriaId": 4, "durataOre": 8, "obbligatorio": false }
+
+### Disattiva il corso appena creato (200, anche se ripetuta)
+PUT {{baseUrl}}/api/corsi/{{nuovoCorso.response.body.corsoId}}/disattiva
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Riattiva il corso appena creato (200, anche se ripetuta)
+PUT {{baseUrl}}/api/corsi/{{nuovoCorso.response.body.corsoId}}/riattiva
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Elimina corso con assegnazioni (409)
+DELETE {{baseUrl}}/api/corsi/7
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Elimina il corso appena creato (200; ripetuta dà 404)
+DELETE {{baseUrl}}/api/corsi/{{nuovoCorso.response.body.corsoId}}
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### ---------- ASSEGNAZIONI ----------
+# Le date di scadenza sono fisse (2027): vanno bene finché sono nel futuro.
+
+### Referente: tutte le assegnazioni, ordinate per scadenza (200)
+GET {{baseUrl}}/api/assegnazioni-corsi
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtri: scadute (200, 3 con il seed)
+GET {{baseUrl}}/api/assegnazioni-corsi?stato=Scaduto
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtri: assegnazioni di Sara Colombo (200, 4)
+GET {{baseUrl}}/api/assegnazioni-corsi?dipendenteId=4
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtri: scadenze di gennaio 2027 (200, 5)
+GET {{baseUrl}}/api/assegnazioni-corsi?scadenzaDa=2027-01-01&scadenzaA=2027-01-31
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtri: "Assegnato" che scadono entro 30 giorni (200)
+GET {{baseUrl}}/api/assegnazioni-corsi?inScadenzaEntroGiorni=30
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Filtro non valido (400)
+GET {{baseUrl}}/api/assegnazioni-corsi?stato=boh
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Dipendente: solo le sue, dipendenteId ignorato (200, 6 di Luca)
+GET {{baseUrl}}/api/assegnazioni-corsi?dipendenteId=4
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Dipendente apre la sua (200, con la descrizione del corso)
+GET {{baseUrl}}/api/assegnazioni-corsi/11
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Dipendente apre quella di un altro (404)
+GET {{baseUrl}}/api/assegnazioni-corsi/12
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Referente apre una scaduta (200). Il dipendente avrebbe 409.
+GET {{baseUrl}}/api/assegnazioni-corsi/3
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Assegna il corso 8 a Luca (201). Prendi l'id dalla risposta per le richieste sotto.
+# @name nuovaAssegnazione
+POST {{baseUrl}}/api/assegnazioni-corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendenteId": 3, "dataScadenza": "2027-06-30" }
+
+### Stessa assegnazione di nuovo (409, già "Assegnato")
+POST {{baseUrl}}/api/assegnazioni-corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendenteId": 3, "dataScadenza": "2027-06-30" }
+
+### Corso non attivo (409)
+POST {{baseUrl}}/api/assegnazioni-corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 7, "dipendenteId": 3, "dataScadenza": "2027-06-30" }
+
+### Scadenza nel passato (400)
+POST {{baseUrl}}/api/assegnazioni-corsi
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendenteId": 4, "dataScadenza": "2020-01-01" }
+
+### Dipendente prova ad assegnare (403)
+POST {{baseUrl}}/api/assegnazioni-corsi
+Content-Type: application/json
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+{ "corsoId": 8, "dipendenteId": 3, "dataScadenza": "2027-06-30" }
+
+### Massiva: corso 8 a Sara e Davide (201)
+POST {{baseUrl}}/api/assegnazioni-corsi/massiva
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendentiIds": [4, 7], "dataScadenza": "2027-06-30" }
+
+### Massiva con chi ha già il corso (409, nessuna riga inserita, dipendentiIds dice chi)
+POST {{baseUrl}}/api/assegnazioni-corsi/massiva
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendentiIds": [5, 3, 4], "dataScadenza": "2027-06-30" }
+
+### Massiva con id che non sono dipendenti (400)
+POST {{baseUrl}}/api/assegnazioni-corsi/massiva
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 8, "dipendentiIds": [1, 999], "dataScadenza": "2027-06-30" }
+
+### Modifica una scaduta: nuova scadenza, torna "Assegnato" (200)
+PUT {{baseUrl}}/api/assegnazioni-corsi/13
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 4, "dipendenteId": 5, "dataScadenza": "2027-06-30" }
+
+### Modifica una completata (409)
+PUT {{baseUrl}}/api/assegnazioni-corsi/1
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "corsoId": 1, "dipendenteId": 3, "dataScadenza": "2027-06-30" }
+
+### Luca completa l'assegnazione appena creata (200; ripetuta dà 409)
+PUT {{baseUrl}}/api/assegnazioni-corsi/{{nuovaAssegnazione.response.body.assegnazioneId}}/completa
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Luca completa un corso di Sara (404: non è sua)
+PUT {{baseUrl}}/api/assegnazioni-corsi/10/completa
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Il referente prova a completare (403)
+PUT {{baseUrl}}/api/assegnazioni-corsi/11/completa
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Annulla un'assegnazione completata (409)
+PUT {{baseUrl}}/api/assegnazioni-corsi/1/annulla
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Annulla con motivo (200). Attenzione: la 20 resta annullata, ripristina il db per rifare le prove.
+PUT {{baseUrl}}/api/assegnazioni-corsi/20/annulla
+Content-Type: application/json
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+{ "motivoAnnullamento": "Cambio mansione" }
+
+### Elimina una non annullata (409)
+DELETE {{baseUrl}}/api/assegnazioni-corsi/11
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Elimina un'annullata (200; ripetuta dà 404). Attenzione: la 5 sparisce dal seed.
+DELETE {{baseUrl}}/api/assegnazioni-corsi/5
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### ---------- STATISTICHE ----------
+
+### Academy, tutto il periodo (200)
+GET {{baseUrl}}/api/statistiche/academy
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Academy, ottobre-novembre 2026, solo Informatica (200)
+GET {{baseUrl}}/api/statistiche/academy?da=2026-10&a=2026-11&categoriaId=3
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Academy, un dipendente (200)
+GET {{baseUrl}}/api/statistiche/academy?dipendenteId=3
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Mese nel formato sbagliato (400)
+GET {{baseUrl}}/api/statistiche/academy?da=11-2026
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Periodo senza dati (200, lista vuota)
+GET {{baseUrl}}/api/statistiche/academy?da=2030-01
+Authorization: Bearer {{loginReferente.response.body.token}}
+
+### Academy da dipendente (403)
+GET {{baseUrl}}/api/statistiche/academy
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Personali di Luca (200)
+GET {{baseUrl}}/api/statistiche/personali
+Authorization: Bearer {{loginDipendente.response.body.token}}
+
+### Personali da referente (403)
+GET {{baseUrl}}/api/statistiche/personali
+Authorization: Bearer {{loginReferente.response.body.token}}

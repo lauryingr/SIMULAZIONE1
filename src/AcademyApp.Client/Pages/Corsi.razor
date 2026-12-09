@@ -1,0 +1,185 @@
+@page "/corsi"
+@attribute [Authorize(Roles = "Referente")]
+@inject CorsiService CorsiService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Catalogo corsi - Academy</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Catalogo corsi</MudText>
+    <MudSpacer />
+    <MudButton Href="corsi/nuovo" Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add">
+        Nuovo corso
+    </MudButton>
+</MudStack>
+
+@if (errore != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@errore</MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="4">
+            @* I filtri li applica l'API (?categoriaId=...&attivo=...). *@
+            <MudSelect T="int?" Value="filtroCategoria" ValueChanged="CambiaCategoria" Label="Categoria"
+                       Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var categoria in categorie)
+                {
+                    <MudSelectItem T="int?" Value="@categoria.CategoriaId">@categoria.Nome</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudSelect T="string" Value="filtroStato" ValueChanged="CambiaStato" Label="Stato"
+                       Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                <MudSelectItem T="string" Value="@("tutti")">Tutti</MudSelectItem>
+                <MudSelectItem T="string" Value="@("attivi")">Attivi</MudSelectItem>
+                <MudSelectItem T="string" Value="@("non-attivi")">Non attivi</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable Items="corsi" Loading="caricamento" Hover="true" Elevation="1" LoadingProgressColor="Color.Primary">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@(corsi?.Count ?? 0) corsi</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Corso</MudTh>
+        <MudTh>Categoria</MudTh>
+        <MudTh>Ore</MudTh>
+        <MudTh>Obbligatorio</MudTh>
+        <MudTh>Stato</MudTh>
+        <MudTh>Assegnazioni</MudTh>
+        <MudTh Style="text-align:right">Azioni</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Corso">
+            <MudText Typo="Typo.body1">@context.Titolo</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@context.Descrizione</MudText>
+        </MudTd>
+        <MudTd DataLabel="Categoria">@context.Categoria</MudTd>
+        <MudTd DataLabel="Ore">@context.DurataOre</MudTd>
+        <MudTd DataLabel="Obbligatorio">
+            @if (context.Obbligatorio)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning">Obbligatorio</MudChip>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">No</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Stato">
+            <MudChip T="string" Size="Size.Small" Color="@(context.Attivo ? Color.Success : Color.Default)">
+                @(context.Attivo ? "Attivo" : "Non attivo")
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="Assegnazioni">@context.NumeroAssegnazioni</MudTd>
+        <MudTd DataLabel="Azioni" Style="text-align:right; white-space:nowrap">
+            <MudTooltip Text="Modifica">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"corsi/{context.CorsoId}")"
+                               aria-label="Modifica" />
+            </MudTooltip>
+            @if (context.Attivo)
+            {
+                <MudTooltip Text="Disattiva: non sarà più proposto per nuove assegnazioni">
+                    <MudIconButton Icon="@Icons.Material.Filled.ToggleOn" Color="Color.Success"
+                                   OnClick="() => CambiaStatoCorso(context, false)" aria-label="Disattiva" />
+                </MudTooltip>
+            }
+            else
+            {
+                <MudTooltip Text="Riattiva">
+                    <MudIconButton Icon="@Icons.Material.Filled.ToggleOff"
+                                   OnClick="() => CambiaStatoCorso(context, true)" aria-label="Riattiva" />
+                </MudTooltip>
+            }
+            @* Con assegnazioni il corso non si elimina (regola della traccia): pulsante spento.
+               L'API lo impedisce comunque con un 409. *@
+            <MudTooltip Text="@(context.NumeroAssegnazioni > 0 ? "Ha assegnazioni: non si può eliminare, puoi disattivarlo" : "Elimina")">
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                               Disabled="@(context.NumeroAssegnazioni > 0)"
+                               OnClick="() => Elimina(context)" aria-label="Elimina" />
+            </MudTooltip>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nessun corso con questi filtri.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private List<CategoriaResponse> categorie = [];
+    private List<CorsoResponse>? corsi;
+    private string? errore;
+    private bool caricamento = true;
+    private int? filtroCategoria;
+    private string filtroStato = "tutti";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (dati, erroreCategorie) = await CorsiService.GetCategorieAsync();
+        categorie = dati ?? [];
+        errore = erroreCategorie;
+        await CaricaCorsi();
+    }
+
+    private async Task CaricaCorsi()
+    {
+        caricamento = true;
+        bool? attivo = filtroStato switch { "attivi" => true, "non-attivi" => false, _ => null };
+        string? erroreCorsi;
+        (corsi, erroreCorsi) = await CorsiService.GetCorsiAsync(filtroCategoria, attivo);
+        errore ??= erroreCorsi;
+        caricamento = false;
+    }
+
+    private async Task CambiaCategoria(int? valore)
+    {
+        filtroCategoria = valore;
+        await CaricaCorsi();
+    }
+
+    private async Task CambiaStato(string valore)
+    {
+        filtroStato = valore;
+        await CaricaCorsi();
+    }
+
+    private async Task CambiaStatoCorso(CorsoResponse corso, bool attivo)
+    {
+        var (_, erroreStato) = await CorsiService.CambiaStatoAsync(corso.CorsoId, attivo);
+        if (erroreStato != null)
+        {
+            Snackbar.Add(erroreStato, Severity.Error);
+            return;
+        }
+        Snackbar.Add($"Corso \"{corso.Titolo}\" {(attivo ? "riattivato" : "disattivato")}.", Severity.Success);
+        await CaricaCorsi();
+    }
+
+    private async Task Elimina(CorsoResponse corso)
+    {
+        var conferma = await DialogService.ShowMessageBoxAsync(
+            "Elimina corso",
+            $"Eliminare definitivamente il corso \"{corso.Titolo}\"?",
+            yesText: "Elimina", cancelText: "Annulla");
+        if (conferma != true)
+        {
+            return;
+        }
+
+        var erroreEliminazione = await CorsiService.EliminaCorsoAsync(corso.CorsoId);
+        if (erroreEliminazione != null)
+        {
+            Snackbar.Add(erroreEliminazione, Severity.Error);
+            return;
+        }
+        Snackbar.Add($"Corso \"{corso.Titolo}\" eliminato.", Severity.Success);
+        await CaricaCorsi();
+    }
+}

@@ -1,0 +1,101 @@
+@page "/"
+@attribute [Authorize]
+@inject AssegnazioniService AssegnazioniService
+
+<PageTitle>Dashboard - Academy</PageTitle>
+
+<MudText Typo="Typo.h4">Ciao, @nome</MudText>
+<MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-6">
+    @(isReferente
+        ? "Gestisci il catalogo, assegna i corsi ai dipendenti e segui l'andamento."
+        : "Ecco la situazione dei corsi che ti sono stati assegnati.")
+</MudText>
+
+@* Numeri in evidenza: calcolati dall'elenco assegnazioni (per il dipendente l'API dà solo le sue). *@
+<MudGrid Spacing="3" Class="mb-6">
+    <MudItem xs="6" md="3">
+        <MudPaper Class="numero" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">In corso</MudText>
+            <div class="numero-valore" style="color:#3B82F6">@Mostra(inCorso)</div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="6" md="3">
+        <MudPaper Class="numero" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">In scadenza (7 giorni)</MudText>
+            <div class="numero-valore" style="color:#F59E0B">@Mostra(inScadenza)</div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="6" md="3">
+        <MudPaper Class="numero" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Scaduti</MudText>
+            <div class="numero-valore" style="color:#DC2626">@Mostra(scaduti)</div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="6" md="3">
+        <MudPaper Class="numero" Elevation="1">
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Completati</MudText>
+            <div class="numero-valore" style="color:#16A34A">@Mostra(completati)</div>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+<MudGrid Spacing="3">
+    @foreach (var voce in isReferente ? VociReferente : VociDipendente)
+    {
+        <MudItem xs="12" sm="6" md="@(isReferente ? 3 : 6)">
+            <MudPaper Elevation="1" Class="riquadro" Style="cursor:pointer">
+                <a href="@voce.Href" style="text-decoration:none; color:inherit; display:block">
+                    <span class="riquadro-icona" style="background:@(voce.Colore)1A; color:@voce.Colore">
+                        <MudIcon Icon="@voce.Icona" />
+                    </span>
+                    <MudText Typo="Typo.h6">@voce.Titolo</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">@voce.Descrizione</MudText>
+                </a>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> StatoAutenticazione { get; set; } = null!;
+
+    private record Voce(string Href, string Titolo, string Descrizione, string Icona, string Colore);
+
+    private static readonly Voce[] VociReferente =
+    [
+        new("corsi", "Catalogo corsi", "Crea, modifica e disattiva i corsi.", Icons.Material.Filled.MenuBook, "#4F46E5"),
+        new("assegnazioni", "Assegnazioni", "Assegna i corsi e segui le scadenze.", Icons.Material.Filled.AssignmentInd, "#0EA5E9"),
+        new("dipendenti", "Dipendenti", "Elenco e nuovi dipendenti.", Icons.Material.Filled.People, "#16A34A"),
+        new("statistiche", "Statistiche", "Completamenti per mese e categoria.", Icons.Material.Filled.BarChart, "#F59E0B")
+    ];
+
+    private static readonly Voce[] VociDipendente =
+    [
+        new("miei-corsi", "I miei corsi", "I corsi assegnati, le scadenze e il completamento.", Icons.Material.Filled.School, "#4F46E5"),
+        new("statistiche", "Le mie statistiche", "I tuoi completamenti per mese e categoria.", Icons.Material.Filled.BarChart, "#F59E0B")
+    ];
+
+    private string? nome;
+    private bool isReferente;
+    private int? inCorso, inScadenza, scaduti, completati;   // null = non ancora caricati
+
+    protected override async Task OnInitializedAsync()
+    {
+        var utente = (await StatoAutenticazione).User;
+        nome = utente.Identity?.Name;
+        isReferente = utente.IsInRole("Referente");
+
+        var (assegnazioni, _) = await AssegnazioniService.GetAssegnazioniAsync(new FiltriAssegnazioni());
+        if (assegnazioni == null)
+        {
+            return;   // API non raggiungibile: i numeri restano "–"
+        }
+        var traSetteGiorni = DateOnly.FromDateTime(DateTime.Today).AddDays(7);
+        inCorso = assegnazioni.Count(a => a.Stato == "Assegnato");
+        inScadenza = assegnazioni.Count(a => a.Stato == "Assegnato" && a.DataScadenza <= traSetteGiorni);
+        scaduti = assegnazioni.Count(a => a.Stato == "Scaduto");
+        completati = assegnazioni.Count(a => a.Stato == "Completato");
+    }
+
+    private static string Mostra(int? valore) => valore?.ToString() ?? "–";
+}

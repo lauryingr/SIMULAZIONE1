@@ -1,0 +1,6 @@
+@inject NavigationManager Navigation
+
+@code {
+    // Chi apre una pagina riservata senza essere collegato finisce sulla login.
+    protected override void OnInitialized() => Navigation.NavigateTo("login");
+}

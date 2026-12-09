@@ -1,0 +1,100 @@
+@page "/miei-corsi/{Id:int}"
+@attribute [Authorize(Roles = "Dipendente")]
+@inject AssegnazioniService AssegnazioniService
+@inject ISnackbar Snackbar
+
+<PageTitle>Corso - Academy</PageTitle>
+
+@if (caricamento)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else if (assegnazione == null)
+{
+    @* 404 (non esiste o non è sua) o 409 (scaduto): il messaggio arriva dall'API. *@
+    <MudAlert Severity="Severity.Warning" Class="mb-4">@errore</MudAlert>
+    <MudButton Href="miei-corsi" Variant="Variant.Text">Torna ai miei corsi</MudButton>
+}
+else
+{
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudCard Elevation="1">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h5">@assegnazione.Titolo</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            @assegnazione.Categoria · @assegnazione.DurataOre ore@(assegnazione.Obbligatorio ? " · obbligatorio" : "")
+                        </MudText>
+                    </CardHeaderContent>
+                    <CardHeaderActions>
+                        <StatoAssegnazione Stato="@assegnazione.Stato" />
+                    </CardHeaderActions>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudText Class="mb-4" Style="white-space: pre-line">@assegnazione.Descrizione</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            <tr><td>Assegnato il</td><td>@assegnazione.DataAssegnazione.ToString("dd/MM/yyyy")</td></tr>
+                            <tr><td>Scadenza</td><td>@assegnazione.DataScadenza.ToString("dd/MM/yyyy")</td></tr>
+                            @if (assegnazione.DataCompletamento != null)
+                            {
+                                <tr><td>Completato il</td><td>@assegnazione.DataCompletamento.Value.ToString("dd/MM/yyyy")</td></tr>
+                            }
+                            @if (assegnazione.MotivoAnnullamento != null)
+                            {
+                                <tr><td>Motivo annullamento</td><td>@assegnazione.MotivoAnnullamento</td></tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    @if (assegnazione.Stato == "Assegnato" && !assegnazione.CorsoAttivo)
+                    {
+                        <MudAlert Severity="Severity.Info" Class="mt-4" Dense="true">
+                            Il corso non è più attivo: non si può completare.
+                        </MudAlert>
+                    }
+                </MudCardContent>
+                <MudCardActions Class="px-4 pb-4">
+                    <MudButton Href="miei-corsi" Variant="Variant.Text">Torna ai miei corsi</MudButton>
+                    <MudSpacer />
+                    @if (assegnazione.Stato == "Assegnato")
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Filled.CheckCircle"
+                                   Disabled="@(inCorso || !assegnazione.CorsoAttivo)" OnClick="Completa">
+                            Segna come completato
+                        </MudButton>
+                    }
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private AssegnazioneResponse? assegnazione;
+    private string? errore;
+    private bool caricamento = true;
+    private bool inCorso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (assegnazione, errore) = await AssegnazioniService.GetAssegnazioneAsync(Id);
+        caricamento = false;
+    }
+
+    private async Task Completa()
+    {
+        inCorso = true;
+        var (aggiornata, erroreCompleta) = await AssegnazioniService.CompletaAsync(Id);
+        inCorso = false;
+        if (erroreCompleta != null)
+        {
+            Snackbar.Add(erroreCompleta, Severity.Error);
+            return;
+        }
+        assegnazione = aggiornata;
+        Snackbar.Add("Corso completato.", Severity.Success);
+    }
+}

@@ -1,0 +1,17 @@
+name: academy
+
+services:
+  db:
+    image: postgres:17
+    container_name: academy-db
+    environment:
+      POSTGRES_DB: academy-db
+      POSTGRES_USER: academy-db
+      POSTGRES_PASSWORD: academy-db
+    ports:
+      - "5434:5432"
+    volumes:
+      - academy_data:/var/lib/postgresql/data
+
+volumes:
+  academy_data:

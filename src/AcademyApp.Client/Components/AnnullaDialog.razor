@@ -1,0 +1,26 @@
+@* Finestra per annullare un'assegnazione: il motivo è facoltativo.
+   Restituisce il motivo (anche vuoto) se si conferma, niente se si chiude. *@
+<MudDialog>
+    <DialogContent>
+        <MudText Class="mb-4">
+            Annullare l'assegnazione di <b>@Titolo</b> a <b>@Dipendente</b>?
+            Resterà nello storico con stato "Annullato".
+        </MudText>
+        <MudTextField @bind-Value="motivo" Label="Motivo (facoltativo)" Variant="Variant.Outlined"
+                      Lines="3" MaxLength="500" Counter="500" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Indietro</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="() => MudDialog.Close(DialogResult.Ok(motivo))">
+            Annulla assegnazione
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public string Titolo { get; set; } = string.Empty;
+    [Parameter] public string Dipendente { get; set; } = string.Empty;
+
+    private string motivo = string.Empty;
+}

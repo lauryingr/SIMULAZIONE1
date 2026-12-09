@@ -1,0 +1,14 @@
+@* Chip colorato con lo stato di un'assegnazione. *@
+<MudChip T="string" Size="Size.Small" Color="@Colore">@Stato</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public string Stato { get; set; } = string.Empty;
+
+    private Color Colore => Stato switch
+    {
+        "Assegnato" => Color.Info,
+        "Completato" => Color.Success,
+        "Scaduto" => Color.Error,
+        _ => Color.Default   // Annullato
+    };
+}

@@ -1,0 +1,72 @@
+@page "/dipendenti"
+@attribute [Authorize(Roles = "Referente")]
+@inject UtentiService UtentiService
+
+<PageTitle>Dipendenti - Academy</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Dipendenti</MudText>
+    <MudSpacer />
+    <MudButton Href="dipendenti/nuovo" Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.PersonAdd">
+        Nuovo dipendente
+    </MudButton>
+</MudStack>
+
+@if (errore != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@errore</MudAlert>
+}
+
+<MudTable Items="dipendenti" Loading="caricamento" Filter="Corrisponde" Hover="true" Elevation="1"
+          LoadingProgressColor="Color.Primary">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@(dipendenti?.Count ?? 0) dipendenti</MudText>
+        <MudSpacer />
+        <MudTextField @bind-Value="ricerca" Placeholder="Cerca per nome, cognome o email"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true" Clearable="true" Class="mt-0" />
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Cognome</MudTh>
+        <MudTh>Nome</MudTh>
+        <MudTh>Email</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Cognome">@context.Cognome</MudTd>
+        <MudTd DataLabel="Nome">@context.Nome</MudTd>
+        <MudTd DataLabel="Email">@context.Email</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>@(string.IsNullOrWhiteSpace(ricerca) ? "Nessun dipendente." : "Nessun dipendente corrisponde alla ricerca.")</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager RowsPerPageString="Righe per pagina:" InfoFormat="{first_item}-{last_item} di {all_items}" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private List<UtenteResponse>? dipendenti;
+    private string? errore;
+    private bool caricamento = true;
+    private string ricerca = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (dipendenti, errore) = await UtentiService.GetDipendentiAsync();
+        caricamento = false;
+    }
+
+    // Ricerca lato client sui dati già caricati: l'elenco dei dipendenti è piccolo.
+    private bool Corrisponde(UtenteResponse d)
+    {
+        if (string.IsNullOrWhiteSpace(ricerca))
+        {
+            return true;
+        }
+
+        return d.Nome.Contains(ricerca, StringComparison.OrdinalIgnoreCase)
+            || d.Cognome.Contains(ricerca, StringComparison.OrdinalIgnoreCase)
+            || d.Email.Contains(ricerca, StringComparison.OrdinalIgnoreCase);
+    }
+}

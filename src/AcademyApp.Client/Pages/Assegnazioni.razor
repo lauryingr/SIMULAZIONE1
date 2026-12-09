@@ -1,0 +1,238 @@
+@page "/assegnazioni"
+@attribute [Authorize(Roles = "Referente")]
+@inject AssegnazioniService AssegnazioniService
+@inject CorsiService CorsiService
+@inject UtentiService UtentiService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<PageTitle>Assegnazioni - Academy</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Assegnazioni</MudText>
+    <MudSpacer />
+    <MudButton Href="assegnazioni/nuova" Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add">
+        Nuova assegnazione
+    </MudButton>
+</MudStack>
+
+@if (errore != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@errore</MudAlert>
+}
+
+@* Ogni filtro, quando cambia, ricarica l'elenco dall'API. *@
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="string" Value="filtri.Stato" ValueChanged="v => Applica(() => filtri.Stato = v)"
+                       Label="Stato" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var stato in Stati)
+                {
+                    <MudSelectItem T="string" Value="@stato">@stato</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="int?" Value="filtri.CategoriaId" ValueChanged="v => Applica(() => filtri.CategoriaId = v)"
+                       Label="Categoria" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var categoria in categorie)
+                {
+                    <MudSelectItem T="int?" Value="@categoria.CategoriaId">@categoria.Nome</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="int?" Value="filtri.CorsoId" ValueChanged="v => Applica(() => filtri.CorsoId = v)"
+                       Label="Corso" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var corso in corsi)
+                {
+                    <MudSelectItem T="int?" Value="@corso.CorsoId">@corso.Titolo</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="int?" Value="filtri.DipendenteId" ValueChanged="v => Applica(() => filtri.DipendenteId = v)"
+                       Label="Dipendente" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var dipendente in dipendenti)
+                {
+                    <MudSelectItem T="int?" Value="@dipendente.UtenteId">@dipendente.Cognome @dipendente.Nome</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudDatePicker Editable="true" Date="ConversioniData.InDateTime(filtri.ScadenzaDa)" DateChanged="d => Applica(() => filtri.ScadenzaDa = ConversioniData.InDateOnly(d))"
+                           Label="Scadenza dal" Variant="Variant.Outlined" Clearable="true" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudDatePicker Editable="true" Date="ConversioniData.InDateTime(filtri.ScadenzaA)" DateChanged="d => Applica(() => filtri.ScadenzaA = ConversioniData.InDateOnly(d))"
+                           Label="Scadenza al" Variant="Variant.Outlined" Clearable="true" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="int?" Value="filtri.InScadenzaEntroGiorni" ValueChanged="v => Applica(() => filtri.InScadenzaEntroGiorni = v)"
+                       Label="In scadenza (solo Assegnato)" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                <MudSelectItem T="int?" Value="7">Entro 7 giorni</MudSelectItem>
+                <MudSelectItem T="int?" Value="15">Entro 15 giorni</MudSelectItem>
+                <MudSelectItem T="int?" Value="30">Entro 30 giorni</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3" Class="d-flex align-center">
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.FilterAltOff" OnClick="AzzeraFiltri">
+                Azzera filtri
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable Items="assegnazioni" Loading="caricamento" Hover="true" Elevation="1" LoadingProgressColor="Color.Primary">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@(assegnazioni?.Count ?? 0) assegnazioni, ordinate per scadenza</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Dipendente</MudTh>
+        <MudTh>Corso</MudTh>
+        <MudTh>Assegnata il</MudTh>
+        <MudTh>Scadenza</MudTh>
+        <MudTh>Stato</MudTh>
+        <MudTh>Completata il</MudTh>
+        <MudTh Style="text-align:right">Azioni</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Dipendente">@context.Cognome @context.Nome</MudTd>
+        <MudTd DataLabel="Corso">
+            <MudText Typo="Typo.body1">@context.Titolo</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @context.Categoria · @context.DurataOre ore@(context.Obbligatorio ? " · obbligatorio" : "")@(context.CorsoAttivo ? "" : " · corso non attivo")
+            </MudText>
+        </MudTd>
+        <MudTd DataLabel="Assegnata il">@context.DataAssegnazione.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Scadenza">@context.DataScadenza.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Stato">
+            <StatoAssegnazione Stato="@context.Stato" />
+            @if (context.MotivoAnnullamento != null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@context.MotivoAnnullamento</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Completata il">@context.DataCompletamento?.ToString("dd/MM/yyyy")</MudTd>
+        <MudTd DataLabel="Azioni" Style="text-align:right; white-space:nowrap">
+            @* Si modificano e si annullano solo le assegnazioni aperte (Assegnato o Scaduto);
+               si eliminano solo quelle annullate. L'API lo controlla comunque (409). *@
+            @if (context.Stato == "Assegnato" || context.Stato == "Scaduto")
+            {
+                <MudTooltip Text="Modifica (torna Assegnato)">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Href="@($"assegnazioni/{context.AssegnazioneId}")"
+                                   aria-label="Modifica" />
+                </MudTooltip>
+                <MudTooltip Text="Annulla">
+                    <MudIconButton Icon="@Icons.Material.Filled.Block" Color="Color.Warning"
+                                   OnClick="() => Annulla(context)" aria-label="Annulla" />
+                </MudTooltip>
+            }
+            @if (context.Stato == "Annullato")
+            {
+                <MudTooltip Text="Elimina">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                   OnClick="() => Elimina(context)" aria-label="Elimina" />
+                </MudTooltip>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nessuna assegnazione con questi filtri.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private static readonly string[] Stati = ["Assegnato", "Completato", "Scaduto", "Annullato"];
+
+    private FiltriAssegnazioni filtri = new();
+    private List<AssegnazioneResponse>? assegnazioni;
+    private List<CategoriaResponse> categorie = [];
+    private List<CorsoResponse> corsi = [];
+    private List<UtenteResponse> dipendenti = [];
+    private string? errore;
+    private bool caricamento = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Dati per i menu dei filtri.
+        var (datiCategorie, erroreCategorie) = await CorsiService.GetCategorieAsync();
+        var (datiCorsi, erroreCorsi) = await CorsiService.GetCorsiAsync(null, null);
+        var (datiDipendenti, erroreDipendenti) = await UtentiService.GetDipendentiAsync();
+        categorie = datiCategorie ?? [];
+        corsi = datiCorsi ?? [];
+        dipendenti = datiDipendenti ?? [];
+        errore = erroreCategorie ?? erroreCorsi ?? erroreDipendenti;
+
+        await Carica();
+    }
+
+    private async Task Carica()
+    {
+        caricamento = true;
+        string? erroreElenco;
+        (assegnazioni, erroreElenco) = await AssegnazioniService.GetAssegnazioniAsync(filtri);
+        errore = erroreElenco;
+        caricamento = false;
+    }
+
+    // Cambia un filtro e ricarica.
+    private async Task Applica(Action cambiaFiltro)
+    {
+        cambiaFiltro();
+        await Carica();
+    }
+
+    private async Task AzzeraFiltri()
+    {
+        filtri = new FiltriAssegnazioni();
+        await Carica();
+    }
+
+    private async Task Annulla(AssegnazioneResponse assegnazione)
+    {
+        var parametri = new DialogParameters<AnnullaDialog>
+        {
+            { d => d.Titolo, assegnazione.Titolo },
+            { d => d.Dipendente, $"{assegnazione.Nome} {assegnazione.Cognome}" }
+        };
+        var dialog = await DialogService.ShowAsync<AnnullaDialog>("Annulla assegnazione", parametri);
+        var risultato = await dialog.Result;
+        if (risultato == null || risultato.Canceled)
+        {
+            return;
+        }
+
+        var (_, erroreAnnulla) = await AssegnazioniService.AnnullaAsync(assegnazione.AssegnazioneId, risultato.Data as string);
+        if (erroreAnnulla != null)
+        {
+            Snackbar.Add(erroreAnnulla, Severity.Error);
+            return;
+        }
+        Snackbar.Add("Assegnazione annullata.", Severity.Success);
+        await Carica();
+    }
+
+    private async Task Elimina(AssegnazioneResponse assegnazione)
+    {
+        var conferma = await DialogService.ShowMessageBoxAsync(
+            "Elimina assegnazione",
+            $"Eliminare definitivamente l'assegnazione di \"{assegnazione.Titolo}\" a {assegnazione.Nome} {assegnazione.Cognome}? Sparirà anche dallo storico.",
+            yesText: "Elimina", cancelText: "Indietro");
+        if (conferma != true)
+        {
+            return;
+        }
+
+        var erroreEliminazione = await AssegnazioniService.EliminaAsync(assegnazione.AssegnazioneId);
+        if (erroreEliminazione != null)
+        {
+            Snackbar.Add(erroreEliminazione, Severity.Error);
+            return;
+        }
+        Snackbar.Add("Assegnazione eliminata.", Severity.Success);
+        await Carica();
+    }
+}

@@ -1,0 +1,156 @@
+@page "/statistiche"
+@attribute [Authorize]
+@inject StatisticheService StatisticheService
+@inject CorsiService CorsiService
+@inject UtentiService UtentiService
+
+@* Una pagina per due ruoli: il referente vede tutta l'Academy (/academy, con filtro dipendente),
+   il dipendente solo le sue assegnazioni (/personali). *@
+<PageTitle>Statistiche - Academy</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">@(isReferente ? "Statistiche Academy" : "Le mie statistiche")</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Per mese di assegnazione e categoria. Le assegnazioni annullate non sono contate.
+</MudText>
+
+@if (errore != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@errore</MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="3">
+            @* OpenTo + FixDay: si sceglie solo mese e anno. *@
+            <MudDatePicker Editable="true" Date="ConversioniData.InDateTime(da)" DateChanged="d => Applica(() => da = ConversioniData.InDateOnly(d))"
+                           Label="Dal mese" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy"
+                           Variant="Variant.Outlined" Clearable="true" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudDatePicker Editable="true" Date="ConversioniData.InDateTime(a)" DateChanged="d => Applica(() => a = ConversioniData.InDateOnly(d))"
+                           Label="Al mese" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy"
+                           Variant="Variant.Outlined" Clearable="true" Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect T="int?" Value="categoriaId" ValueChanged="v => Applica(() => categoriaId = v)"
+                       Label="Categoria" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var categoria in categorie)
+                {
+                    <MudSelectItem T="int?" Value="@categoria.CategoriaId">@categoria.Nome</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        @if (isReferente)
+        {
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="int?" Value="dipendenteId" ValueChanged="v => Applica(() => dipendenteId = v)"
+                           Label="Dipendente" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                    @foreach (var dipendente in dipendenti)
+                    {
+                        <MudSelectItem T="int?" Value="@dipendente.UtenteId">@dipendente.Cognome @dipendente.Nome</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        }
+    </MudGrid>
+</MudPaper>
+
+<MudTable Items="statistiche" Loading="caricamento" Hover="true" Elevation="1" LoadingProgressColor="Color.Primary">
+    <HeaderContent>
+        <MudTh>Mese</MudTh>
+        <MudTh>Categoria</MudTh>
+        <MudTh Style="text-align:right">Assegnazioni</MudTh>
+        <MudTh Style="text-align:right">Completate</MudTh>
+        <MudTh Style="text-align:right">Scadute</MudTh>
+        <MudTh Style="text-align:right">In corso</MudTh>
+        <MudTh Style="min-width:180px">% completamento</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Mese">@NomeMese(context.Mese)</MudTd>
+        <MudTd DataLabel="Categoria">@context.Categoria</MudTd>
+        <MudTd DataLabel="Assegnazioni" Style="text-align:right">@context.NumeroAssegnazioni</MudTd>
+        <MudTd DataLabel="Completate" Style="text-align:right">@context.NumeroCompletamenti</MudTd>
+        <MudTd DataLabel="Scadute" Style="text-align:right">@context.NumeroScaduti</MudTd>
+        <MudTd DataLabel="In corso" Style="text-align:right">@context.NumeroInCorso</MudTd>
+        <MudTd DataLabel="% completamento">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudProgressLinear Value="@((double)context.PercentualeCompletamento)" Color="Color.Success" Rounded="true" Size="Size.Medium" />
+                <MudText Typo="Typo.body2" Style="min-width:64px; text-align:right">@context.PercentualeCompletamento.ToString("0.00") %</MudText>
+            </MudStack>
+        </MudTd>
+    </RowTemplate>
+    <FooterContent>
+        @* Totale del periodo: somma dei gruppi, percentuale ricalcolata sui totali. *@
+        @if (statistiche is { Count: > 0 })
+        {
+            <MudTd><b>Totale</b></MudTd>
+            <MudTd></MudTd>
+            <MudTd Style="text-align:right"><b>@Totale(s => s.NumeroAssegnazioni)</b></MudTd>
+            <MudTd Style="text-align:right"><b>@Totale(s => s.NumeroCompletamenti)</b></MudTd>
+            <MudTd Style="text-align:right"><b>@Totale(s => s.NumeroScaduti)</b></MudTd>
+            <MudTd Style="text-align:right"><b>@Totale(s => s.NumeroInCorso)</b></MudTd>
+            <MudTd><b>@PercentualeTotale().ToString("0.00") %</b></MudTd>
+        }
+    </FooterContent>
+    <NoRecordsContent>
+        <MudText>Nessuna assegnazione nel periodo scelto.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> StatoAutenticazione { get; set; } = null!;
+
+    private bool isReferente;
+    private DateOnly? da;
+    private DateOnly? a;
+    private int? categoriaId;
+    private int? dipendenteId;
+    private List<StatisticaResponse>? statistiche;
+    private List<CategoriaResponse> categorie = [];
+    private List<UtenteResponse> dipendenti = [];
+    private string? errore;
+    private bool caricamento = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isReferente = (await StatoAutenticazione).User.IsInRole("Referente");
+
+        var (datiCategorie, erroreCategorie) = await CorsiService.GetCategorieAsync();
+        categorie = datiCategorie ?? [];
+        errore = erroreCategorie;
+        if (isReferente)
+        {
+            var (datiDipendenti, erroreDipendenti) = await UtentiService.GetDipendentiAsync();
+            dipendenti = datiDipendenti ?? [];
+            errore ??= erroreDipendenti;
+        }
+
+        await Carica();
+    }
+
+    private async Task Carica()
+    {
+        caricamento = true;
+        string? erroreStatistiche;
+        (statistiche, erroreStatistiche) = isReferente
+            ? await StatisticheService.GetAcademyAsync(da, a, categoriaId, dipendenteId)
+            : await StatisticheService.GetPersonaliAsync(da, a, categoriaId);
+        errore = erroreStatistiche;
+        caricamento = false;
+    }
+
+    private async Task Applica(Action cambiaFiltro)
+    {
+        cambiaFiltro();
+        await Carica();
+    }
+
+    // "2026-11" → "novembre 2026"
+    private static string NomeMese(string mese) =>
+        DateOnly.ParseExact(mese + "-01", "yyyy-MM-dd").ToString("MMMM yyyy");
+
+    private int Totale(Func<StatisticaResponse, int> campo) => statistiche!.Sum(campo);
+
+    private decimal PercentualeTotale() =>
+        Math.Round(100m * Totale(s => s.NumeroCompletamenti) / Totale(s => s.NumeroAssegnazioni), 2);
+}

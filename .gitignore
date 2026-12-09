@@ -1,0 +1,15 @@
+# Compilazione .NET
+bin/
+obj/
+# cartella "bin\Debug" (barra rovesciata nel nome) che a volte creano gli strumenti di dotnet ef
+bin\\*
+
+# IDE e sistema
+.idea/
+.vs/
+.vscode/
+*.user
+.DS_Store
+
+# Configurazione locale con la chiave JWT: si crea copiando appsettings.Development.example.json
+src/AcademyApp.Api/appsettings.Development.json

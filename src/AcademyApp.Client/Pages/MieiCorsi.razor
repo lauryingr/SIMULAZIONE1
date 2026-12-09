@@ -1,0 +1,161 @@
+@page "/miei-corsi"
+@attribute [Authorize(Roles = "Dipendente")]
+@inject AssegnazioniService AssegnazioniService
+@inject CorsiService CorsiService
+@inject ISnackbar Snackbar
+
+<PageTitle>I miei corsi - Academy</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">I miei corsi</MudText>
+
+@if (errore != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@errore</MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="4">
+            <MudSelect T="string" Value="filtri.Stato" ValueChanged="v => Applica(() => filtri.Stato = v)"
+                       Label="Stato" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var stato in Stati)
+                {
+                    <MudSelectItem T="string" Value="@stato">@stato</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudSelect T="int?" Value="filtri.CategoriaId" ValueChanged="v => Applica(() => filtri.CategoriaId = v)"
+                       Label="Categoria" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                @foreach (var categoria in categorie)
+                {
+                    <MudSelectItem T="int?" Value="@categoria.CategoriaId">@categoria.Nome</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudSelect T="int?" Value="filtri.InScadenzaEntroGiorni" ValueChanged="v => Applica(() => filtri.InScadenzaEntroGiorni = v)"
+                       Label="In scadenza" Variant="Variant.Outlined" Clearable="true" Dense="true" Margin="Margin.Dense">
+                <MudSelectItem T="int?" Value="7">Entro 7 giorni</MudSelectItem>
+                <MudSelectItem T="int?" Value="15">Entro 15 giorni</MudSelectItem>
+                <MudSelectItem T="int?" Value="30">Entro 30 giorni</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable Items="assegnazioni" Loading="caricamento" Hover="true" Elevation="1" LoadingProgressColor="Color.Primary">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@(assegnazioni?.Count ?? 0) corsi, ordinati per scadenza</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Corso</MudTh>
+        <MudTh>Ore</MudTh>
+        <MudTh>Scadenza</MudTh>
+        <MudTh>Stato</MudTh>
+        <MudTh Style="text-align:right">Azioni</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Corso">
+            <MudText Typo="Typo.body1">@context.Titolo</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @context.Categoria@(context.Obbligatorio ? " · obbligatorio" : "")
+            </MudText>
+        </MudTd>
+        <MudTd DataLabel="Ore">@context.DurataOre</MudTd>
+        <MudTd DataLabel="Scadenza">
+            @context.DataScadenza.ToString("dd/MM/yyyy")
+            @if (context.Stato == "Assegnato" && GiorniAllaScadenza(context) <= 7)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block">
+                    @(GiorniAllaScadenza(context) == 0 ? "scade oggi" : $"tra {GiorniAllaScadenza(context)} giorni")
+                </MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Stato">
+            <StatoAssegnazione Stato="@context.Stato" />
+            @if (context.Stato == "Completato")
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">il @context.DataCompletamento?.ToString("dd/MM/yyyy")</MudText>
+            }
+            @if (context.MotivoAnnullamento != null)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@context.MotivoAnnullamento</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Azioni" Style="text-align:right; white-space:nowrap">
+            @* Un corso scaduto non si apre più (l'API risponde 409). *@
+            @if (context.Stato == "Scaduto")
+            {
+                <MudTooltip Text="Corso scaduto: non più accessibile">
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Disabled="true" aria-label="Apri" />
+                </MudTooltip>
+            }
+            else
+            {
+                <MudTooltip Text="Apri">
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Href="@($"miei-corsi/{context.AssegnazioneId}")" aria-label="Apri" />
+                </MudTooltip>
+            }
+            @if (context.Stato == "Assegnato")
+            {
+                <MudTooltip Text="@(context.CorsoAttivo ? "Segna come completato" : "Corso non più attivo: non si può completare")">
+                    <MudIconButton Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success"
+                                   Disabled="@(!context.CorsoAttivo)" OnClick="() => Completa(context)" aria-label="Completa" />
+                </MudTooltip>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nessun corso con questi filtri.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private static readonly string[] Stati = ["Assegnato", "Completato", "Scaduto", "Annullato"];
+
+    // L'API mostra al dipendente solo le sue assegnazioni: qui non serve il filtro dipendente.
+    private FiltriAssegnazioni filtri = new();
+    private List<AssegnazioneResponse>? assegnazioni;
+    private List<CategoriaResponse> categorie = [];
+    private string? errore;
+    private bool caricamento = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (datiCategorie, erroreCategorie) = await CorsiService.GetCategorieAsync();
+        categorie = datiCategorie ?? [];
+        errore = erroreCategorie;
+        await Carica();
+    }
+
+    private async Task Carica()
+    {
+        caricamento = true;
+        string? erroreElenco;
+        (assegnazioni, erroreElenco) = await AssegnazioniService.GetAssegnazioniAsync(filtri);
+        errore = erroreElenco;
+        caricamento = false;
+    }
+
+    private async Task Applica(Action cambiaFiltro)
+    {
+        cambiaFiltro();
+        await Carica();
+    }
+
+    private static int GiorniAllaScadenza(AssegnazioneResponse assegnazione) =>
+        assegnazione.DataScadenza.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber;
+
+    private async Task Completa(AssegnazioneResponse assegnazione)
+    {
+        var (_, erroreCompleta) = await AssegnazioniService.CompletaAsync(assegnazione.AssegnazioneId);
+        if (erroreCompleta != null)
+        {
+            Snackbar.Add(erroreCompleta, Severity.Error);
+            return;
+        }
+        Snackbar.Add($"Corso \"{assegnazione.Titolo}\" completato.", Severity.Success);
+        await Carica();
+    }
+}

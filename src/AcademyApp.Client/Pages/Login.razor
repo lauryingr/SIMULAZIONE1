@@ -1,0 +1,102 @@
+@page "/login"
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Accesso - Academy</PageTitle>
+
+<div class="login-contenitore">
+    <MudPaper Class="login-scheda" Elevation="0">
+        @* Pannello di sinistra: solo presentazione (sparisce sugli schermi stretti). *@
+        <div class="login-presentazione">
+            <div>
+                <span class="logo-icona" style="background: rgba(255,255,255,0.2)">
+                    <MudIcon Icon="@Icons.Material.Filled.School" Size="Size.Small" />
+                </span>
+                <MudText Typo="Typo.h4" Class="mt-6">Academy aziendale</MudText>
+                <MudText Typo="Typo.body1" Class="mt-2" Style="opacity:0.9">
+                    I percorsi formativi interni, in un unico posto.
+                </MudText>
+            </div>
+            <div>
+                <div class="login-punto"><MudIcon Icon="@Icons.Material.Filled.MenuBook" /> Catalogo dei corsi aziendali</div>
+                <div class="login-punto"><MudIcon Icon="@Icons.Material.Filled.EventAvailable" /> Assegnazioni con scadenza</div>
+                <div class="login-punto"><MudIcon Icon="@Icons.Material.Filled.Insights" /> Statistiche di completamento</div>
+            </div>
+        </div>
+
+        <div class="login-modulo">
+            <MudText Typo="Typo.h5">Accedi</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">
+                Inserisci le credenziali aziendali
+            </MudText>
+
+            @* DataAnnotationsValidator usa le stesse regole del DTO condiviso con l'API. *@
+            <EditForm Model="modello" OnValidSubmit="Accedi">
+                <DataAnnotationsValidator />
+                @if (errore != null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mb-4" Dense="true">@errore</MudAlert>
+                }
+
+                <MudTextField @bind-Value="modello.Email" For="@(() => modello.Email)"
+                              Label="Email" InputType="InputType.Email" Variant="Variant.Outlined"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Email"
+                              Class="mb-4" Disabled="inCorso" />
+
+                <MudTextField @bind-Value="modello.Password" For="@(() => modello.Password)"
+                              Label="Password" Variant="Variant.Outlined"
+                              InputType="@(mostraPassword ? InputType.Text : InputType.Password)"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(mostraPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                              OnAdornmentClick="() => mostraPassword = !mostraPassword"
+                              AdornmentAriaLabel="Mostra o nascondi la password"
+                              Disabled="inCorso" />
+
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                           FullWidth="true" Size="Size.Large" Class="mt-6" Disabled="inCorso">
+                    @if (inCorso)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>Accesso in corso...</span>
+                    }
+                    else
+                    {
+                        <span>Accedi</span>
+                    }
+                </MudButton>
+            </EditForm>
+        </div>
+    </MudPaper>
+</div>
+
+@code {
+    private readonly LoginRequest modello = new();
+    private string? errore;
+    private bool inCorso;
+    private bool mostraPassword;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Già collegato: niente login, si va alla dashboard.
+        var stato = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (stato.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo("");
+        }
+    }
+
+    private async Task Accedi()
+    {
+        inCorso = true;
+        errore = null;
+
+        errore = await AuthService.LoginAsync(modello);
+
+        inCorso = false;
+        if (errore == null)
+        {
+            Navigation.NavigateTo("");
+        }
+    }
+}
