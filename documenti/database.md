@@ -1,7 +1,7 @@
 # Progettazione database
 
 PostgreSQL 17 in Docker, accesso con Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.3: la versione 11 richiede .NET 11).
-Schema e seed sono definiti in `src/AcademyApp.Api/Data/AcademyDbContext.cs` e creati tramite migration.
+Schema e seed sono definiti in `src/AcademyApp.Api/Data/AcademyDbContext.cs` e creati tramite migratione.
 
 ## Avvio
 

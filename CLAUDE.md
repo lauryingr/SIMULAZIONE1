@@ -141,7 +141,7 @@ SIMULAZIONE1/
 
 **Regole tecniche già decise**
 
-- Pacchetti bloccati alla 10.x (`Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.3, `Microsoft.AspNetCore.Authentication.JwtBearer` 10.*): le versioni 11 richiedono .NET 11.
+- Pacchetti bloccati alla 10.x (`Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.3, `Microsoft.AspNetCore.Authentication.JwtBearer` 10.\*): le versioni 11 richiedono .NET 11.
 - `app.MapControllers().RequireAuthorization()`: tutto protetto per default, unica eccezione la login con `[AllowAnonymous]`.
 - Messaggi del model binding in italiano (`ModelBindingMessageProvider` in `Program.cs`): un filtro come `?attivo=boh` dà 400 "Il valore 'boh' non è valido."
 - Rotte con id: `{id:int}`, così un id non intero dà 404.
@@ -180,7 +180,7 @@ SIMULAZIONE1/
 
 **Modo di lavorare**
 
-- Di norma il codice lo scrive Laura: Claude guida, spiega e verifica. Claude scrive codice solo quando Laura lo chiede esplicitamente (finora: `DbContext` con seed, middleware, configurazione dell'autenticazione, login, Client con UI di login, register con pagina, elenco dipendenti con pagina, categorie e corsi con pagine, assegnazioni e statistiche con pagine, README, correzioni della verifica finale), e lo verifica prima di consegnarlo.
+- Di norma il codice lo scrive Laura: Claude guida, spiega e verifica. Claude scrive codice solo quando Laura lo chiede esplicitamente e lo verifica prima di consegnarlo.
 - Prima si implementa il minimo richiesto dalla traccia. Gli scostamenti vanno in "Scostamenti dalla traccia" con la motivazione, le idee in più in "Casistiche extra".
 - Ogni regola e validazione della traccia va controllata nel backend con il codice HTTP giusto, anche se esiste già un vincolo nel db.
 - Dopo ogni passo si aggiornano questo file e i documenti in `documenti/`.
