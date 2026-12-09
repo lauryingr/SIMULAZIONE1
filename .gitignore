@@ -10,6 +10,3 @@ bin\\*
 .vscode/
 *.user
 .DS_Store
-
-# Configurazione locale con la chiave JWT: si crea copiando appsettings.Development.example.json
-src/AcademyApp.Api/appsettings.Development.json

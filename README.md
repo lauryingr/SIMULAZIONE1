@@ -65,10 +65,6 @@ SIMULAZIONE1/
 Dalla cartella del progetto:
 
 ```bash
-# 0. solo la prima volta: configurazione locale dell'API
-#    (poi metti in Jwt:Key una chiave casuale di almeno 32 caratteri)
-cp src/AcademyApp.Api/appsettings.Development.example.json src/AcademyApp.Api/appsettings.Development.json
-
 # 1. database (con Docker Desktop acceso)
 cd db && docker compose up -d && cd ..
 
@@ -87,7 +83,7 @@ Poi apri **https://localhost:7137**.
 
 Prima di aprire il Client, l'API deve essere in ascolto ("Now listening on"), altrimenti compare "Impossibile contattare il server". La guida completa con porte, problemi comuni e prove passo per passo è in [`documenti/avvio-e-test.md`](documenti/avvio-e-test.md).
 
-`src/AcademyApp.Api/appsettings.Development.json` contiene la chiave JWT ed è escluso da git: nel repository c'è solo l'esempio da copiare.
+La configurazione dell'API (connection string, origini CORS, chiave JWT) è già nel repository, in `src/AcademyApp.Api/appsettings.Development.json`: dopo il clone non serve configurare niente. La chiave JWT è pubblica di proposito, per poter provare il progetto subito: va bene solo in sviluppo, in locale, e non va mai riusata altrove.
 
 | Porta | Servizio |
 |-------|----------|

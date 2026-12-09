@@ -45,12 +45,7 @@ docker ps --filter name=academy-db           # STATUS deve essere "Up ..."
 
 Le tabelle e i dati restano nel volume: non serve rifare niente le volte successive.
 
-**Solo la prima volta su un computer nuovo** (progetto appena clonato) manca la configurazione locale dell'API, esclusa da git perché contiene la chiave JWT. Si crea copiando l'esempio e mettendo in `Jwt:Key` una chiave casuale di almeno 32 caratteri:
-
-```bash
-cd ~/Repositories/SIMULAZIONE1/src/AcademyApp.Api
-cp appsettings.Development.example.json appsettings.Development.json
-```
+La configurazione dell'API (`src/AcademyApp.Api/appsettings.Development.json`: connection string, origini CORS, chiave JWT di sviluppo) è nel repository: un progetto appena clonato non ha bisogno di altro.
 
 **Solo la prima volta, o dopo aver cancellato il volume** (`docker compose down -v`), bisogna ricreare tabelle e seed:
 

@@ -92,7 +92,7 @@ Nella cartella principale `README.md`: presentazione, funzionalità per ruolo, s
 SIMULAZIONE1/
 ├── CLAUDE.md
 ├── README.md                  presentazione, avvio rapido, credenziali, pagine, API, regole
-├── .gitignore                 bin, obj, IDE, appsettings.Development.json
+├── .gitignore                 bin, obj, IDE, .DS_Store
 ├── SIMULAZIONE1.slnx         solution (Api, Shared, Client)
 ├── dotnet-tools.json          dotnet-ef locale (versione 10.0.3)
 ├── db/compose.yaml            Postgres 17, porta 5434
@@ -152,7 +152,7 @@ SIMULAZIONE1/
 - Client: le pagine riservate hanno `@attribute [Authorize]` (o `[Authorize(Roles = "Referente")]`); il ruolo si legge da `context.User.IsInRole(...)` in `<AuthorizeView>`. Il token viene aggiunto a ogni chiamata da `SessioneAuthStateProvider` (header di default dell'HttpClient).
 - 401 e 403 rispondono `{ errore: "..." }` (eventi `OnChallenge` / `OnForbidden`), come tutti gli altri errori.
 - `ExceptionHandlingMiddleware` è il primo della pipeline: eccezione generica → 500 senza dettagli; violazione UNIQUE / FK → 409, CHECK → 400. È una rete di sicurezza, non sostituisce i controlli nel backend.
-- La chiave JWT (`Jwt:Key`) e la connection string stanno in `appsettings.Development.json`, escluso da git nel `.gitignore`; nel repository c'è `appsettings.Development.example.json` con una chiave segnaposto. Se si aggiunge una impostazione, va aggiunta anche all'esempio.
+- La chiave JWT (`Jwt:Key`) e la connection string stanno in `appsettings.Development.json`, che è nel repository (pubblico su GitHub, `lauryingr/SIMULAZIONE1`) per scelta di Laura: il prof deve poter clonare e provare senza configurare niente. È una chiave di solo sviluppo, da non riusare altrove.
 - Prima di ogni endpoint che legge o modifica assegnazioni si esegue l'aggiornamento delle scadute (`query-endpoint.md`, sezione 0, con l'elenco degli endpoint: annulla ed elimina non ne hanno bisogno): `await db.AggiornaScaduteAsync()`.
 - Date calcolate da un valore scelto dall'utente (`AddDays`, `AddMonths`) possono superare l'anno 9999 e dare 500: si limita il valore (`Math.Min` per `inScadenzaEntroGiorni`) o si evita il calcolo (ultimo giorno del mese con `DateTime.DaysInMonth` nelle statistiche).
 - L'id dell'utente collegato si legge con `User.FindFirstValue(ClaimTypes.NameIdentifier)`; il dipendente vede solo le sue assegnazioni (filtro nella query, quindi 404 su quelle degli altri).
