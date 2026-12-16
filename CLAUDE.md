@@ -93,6 +93,8 @@ SIMULAZIONE1/
 ├── CLAUDE.md
 ├── README.md                  presentazione, avvio rapido, credenziali, pagine, API, regole
 ├── .gitignore                 bin, obj, IDE, .DS_Store
+├── Dockerfile                 immagine dell'API per Render (Shared + Api, porta 8080)
+├── .dockerignore              esclude bin e obj dalla build Docker
 ├── SIMULAZIONE1.slnx         solution (Api, Shared, Client)
 ├── dotnet-tools.json          dotnet-ef locale (versione 10.0.3)
 ├── db/compose.yaml            Postgres 17, porta 5434
@@ -177,6 +179,7 @@ SIMULAZIONE1/
     - 44 controlli nel browser per referente e dipendente, senza errori in console.
     - Corretti due 500 da overflow delle date (`?inScadenzaEntroGiorni=99999999`, `?a=9999-12`) e la pagina NotFound del template, ancora in inglese.
 - Da fare: niente di obbligatorio. Limite noto e lasciato così per scelta: accesso con il ruolo sbagliato nel Client (vedi `avvio-e-test.md`).
+- In corso (16 dicembre 2026): pubblicazione su Render per la demo al prof (Postgres Free, API come Web Service Docker, Client come Static Site, tutti a Frankfurt). Fatti `Dockerfile` e `.dockerignore`, provati in locale (build, avvio, 401 su `/api/categorie`). Restano i servizi su Render (li crea Laura dalla dashboard) e `wwwroot/appsettings.Production.json` del Client con l'indirizzo dell'API; a fine lavori la procedura va in `avvio-e-test.md` e nel README.
 
 **Modo di lavorare**
 
