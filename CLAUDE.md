@@ -93,7 +93,7 @@ SIMULAZIONE1/
 ├── CLAUDE.md
 ├── README.md                  presentazione, avvio rapido, credenziali, pagine, API, regole
 ├── .gitignore                 bin, obj, IDE, .DS_Store
-├── Dockerfile                 immagine dell'API per Render (Shared + Api, porta 8080)
+├── Dockerfile                 immagine per Render: API + Client pubblicato in wwwroot (porta 8080)
 ├── .dockerignore              esclude bin e obj dalla build Docker
 ├── SIMULAZIONE1.slnx         solution (Api, Shared, Client)
 ├── dotnet-tools.json          dotnet-ef locale (versione 10.0.3)
@@ -151,6 +151,7 @@ SIMULAZIONE1/
 - I 400 di validazione dei DTO (annotazioni come `[Required]`) rispondono `{ errore: "..." }` grazie a `InvalidModelStateResponseFactory` in `Program.cs`; body assente o JSON rotto → "Il corpo della richiesta non è valido."
 - I DTO stanno in `AcademyApp.Shared`, con messaggi di validazione in italiano: li riusa il Client nei form.
 - CORS: l'API ammette solo le origini in `Cors:Origini` (`appsettings.Development.json`); `UseCors` sta prima di `UseAuthentication`, così anche 401/403 hanno gli header CORS. Il middleware delle eccezioni non usa `Response.Clear()`, che li cancellerebbe.
+- Su Render l'API serve anche il Client: il `Dockerfile` pubblica il Client in `wwwroot`, `Program.cs` usa `UseDefaultFiles` / `UseStaticFiles` (con `.dat` per i dati ICU di Blazor) e `MapFallbackToFile` con una regex che esclude `/api`, così gli indirizzi `/api/...` inesistenti restano 404 (o 405) invece di diventare `index.html`. In locale `wwwroot` non c'è e non cambia niente.
 - Nei test che creano dati (utenti, corsi...) Claude cancella poi le righe create, così il db resta uguale al seed.
 - Client: le pagine riservate hanno `@attribute [Authorize]` (o `[Authorize(Roles = "Referente")]`); il ruolo si legge da `context.User.IsInRole(...)` in `<AuthorizeView>`. Il token viene aggiunto a ogni chiamata da `SessioneAuthStateProvider` (header di default dell'HttpClient).
 - 401 e 403 rispondono `{ errore: "..." }` (eventi `OnChallenge` / `OnForbidden`), come tutti gli altri errori.
@@ -180,12 +181,14 @@ SIMULAZIONE1/
     - 44 controlli nel browser per referente e dipendente, senza errori in console.
     - Corretti due 500 da overflow delle date (`?inScadenzaEntroGiorni=99999999`, `?a=9999-12`) e la pagina NotFound del template, ancora in inglese.
 - Da fare: niente di obbligatorio. Limite noto e lasciato così per scelta: accesso con il ruolo sbagliato nel Client (vedi `avvio-e-test.md`).
-- In corso (16 dicembre 2026): pubblicazione su Render per la demo al prof (piano Free).
-  - Db: copia del db locale su Render Postgres 18, fatta il 14 dicembre con `pg_dump` (26 assegnazioni, non le 20 del seed).
-  - API: Web Service Docker su https://simulazione1.onrender.com, costruito con `Dockerfile` e `.dockerignore` del repository. Verificata da fuori il 16 dicembre: 401 senza token, login, token di 120 minuti, elenchi.
-  - Variabili d'ambiente dell'API: `ConnectionStrings__AcademyDb` (con `Gss Encryption Mode=Disable`), `Jwt__Key` nuova, `Jwt__ScadenzaMinuti` (senza vale 0 e il token scade subito), `Cors__Origini__0`, `TZ=Europe/Rome` (il container è in UTC e `DateTime.Today` sbaglierebbe giorno).
-  - Client: `wwwroot/appsettings.Production.json` punta all'API su Render; `dotnet run` in locale non lo legge (ambiente Development) e resta su `localhost:7036`.
-  - Restano: Static Site con rewrite `/*` → `/index.html`, `Cors__Origini__0` con l'indirizzo del client, poi README e `avvio-e-test.md`.
+- In corso (16 dicembre 2026): pubblicazione su Render per la demo al prof (piano Free), con un solo Web Service Docker che serve API e Client: https://simulazione1.onrender.com.
+  - Db: copia del db locale su Render Postgres 18, fatta il 14 dicembre con `pg_dump` (26 assegnazioni: il db locale ha 6 righe in più delle 20 del seed).
+  - Scelta di Laura: niente Static Site separato, il Client pubblicato sta nel `wwwroot` dell'API (vedi regole tecniche). Pagine e API hanno la stessa origine, quindi online il CORS non serve.
+  - Variabili d'ambiente: `ConnectionStrings__AcademyDb` (con `Gss Encryption Mode=Disable`), `Jwt__Key` nuova, `Jwt__ScadenzaMinuti` (senza vale 0 e il token scade subito), `TZ=Europe/Rome` (il container è in UTC e `DateTime.Today` sbaglierebbe giorno). `Cors__Origini__0` non c'è e non serve.
+  - Client: `wwwroot/appsettings.Production.json` punta a https://simulazione1.onrender.com; `dotnet run` in locale non lo legge (ambiente Development) e resta su `localhost:7036`.
+  - Verificato in locale con l'immagine Docker (16 dicembre): pagine e file di Blazor con i content type giusti; `/api/corsi/abc` e `/api/nonesiste` ancora 404, metodo sbagliato 405; in Chrome headless login e pagine (anche ricaricate dall'indirizzo) per referente e dipendente, console senza errori (solo `favicon.ico` 404, che c'era già).
+  - Il deploy automatico del servizio sembra spento (i push del 16 non hanno creato deploy): dopo un push serve "Manual Deploy → Deploy latest commit".
+  - Restano: deploy dell'ultimo commit su Render e verifica online, poi README e `avvio-e-test.md`.
 
 **Modo di lavorare**
 

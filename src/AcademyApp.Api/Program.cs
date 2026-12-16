@@ -4,6 +4,7 @@ using AcademyApp.Api.Middleware;
 using AcademyApp.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -101,6 +102,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Pagine del Client: su Render il Dockerfile mette il Client pubblicato in wwwroot,
+// così sito e API stanno allo stesso indirizzo. In locale wwwroot non c'è e non cambia niente.
+var tipiFile = new FileExtensionContentTypeProvider();
+tipiFile.Mappings[".dat"] = "application/octet-stream"; // dati ICU di Blazor (date e numeri in italiano)
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = tipiFile });
+
 // Prima dell'autenticazione: anche le risposte 401/403 devono avere gli header CORS,
 // altrimenti il browser nasconde il messaggio d'errore al Client.
 app.UseCors("Client");
@@ -111,5 +119,10 @@ app.UseAuthorization();
 // Tutti i controller richiedono il token per default.
 // Unica eccezione: la login, con [AllowAnonymous] sulla action.
 app.MapControllers().RequireAuthorization();
+
+// Indirizzi del Client come /corsi o /miei-corsi/5: non sono file, quindi si risponde con
+// index.html e la pagina la sceglie Blazor. Esclusi gli indirizzi /api/..., che restano 404 se
+// non esistono (es. /api/corsi/abc).
+app.MapFallbackToFile("{*percorso:nonfile:regex(^(?!api\\b))}", "index.html");
 
 app.Run();
