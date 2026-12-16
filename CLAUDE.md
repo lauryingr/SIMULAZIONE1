@@ -125,7 +125,8 @@ SIMULAZIONE1/
 │   ├── Pages/MioCorso.razor                    /miei-corsi/{id}, dettaglio con descrizione e "Completa"
 │   ├── Pages/Statistiche.razor                 /statistiche, academy (referente) o personali (dipendente)
 │   ├── Pages/NotFound.razor                    indirizzo inesistente → "Pagina non trovata" (NotFoundPage in App.razor)
-│   └── wwwroot/appsettings.json                ApiBaseUrl
+│   ├── wwwroot/appsettings.json                ApiBaseUrl (locale)
+│   └── wwwroot/appsettings.Production.json     ApiBaseUrl dell'API su Render (solo nel sito pubblicato)
 └── src/AcademyApp.Api/
     ├── Data/AcademyDbContext.cs    tabelle, vincoli, seed, AggiornaScaduteAsync()
     ├── Models/                     Categoria, Utente, CorsoAcademy, AssegnazioneCorso
@@ -179,7 +180,12 @@ SIMULAZIONE1/
     - 44 controlli nel browser per referente e dipendente, senza errori in console.
     - Corretti due 500 da overflow delle date (`?inScadenzaEntroGiorni=99999999`, `?a=9999-12`) e la pagina NotFound del template, ancora in inglese.
 - Da fare: niente di obbligatorio. Limite noto e lasciato così per scelta: accesso con il ruolo sbagliato nel Client (vedi `avvio-e-test.md`).
-- In corso (16 dicembre 2026): pubblicazione su Render per la demo al prof (Postgres Free, API come Web Service Docker, Client come Static Site, tutti a Frankfurt). Fatti `Dockerfile` e `.dockerignore`, provati in locale (build, avvio, 401 su `/api/categorie`). Restano i servizi su Render (li crea Laura dalla dashboard) e `wwwroot/appsettings.Production.json` del Client con l'indirizzo dell'API; a fine lavori la procedura va in `avvio-e-test.md` e nel README.
+- In corso (16 dicembre 2026): pubblicazione su Render per la demo al prof (piano Free).
+  - Db: copia del db locale su Render Postgres 18, fatta il 14 dicembre con `pg_dump` (26 assegnazioni, non le 20 del seed).
+  - API: Web Service Docker su https://simulazione1.onrender.com, costruito con `Dockerfile` e `.dockerignore` del repository. Verificata da fuori il 16 dicembre: 401 senza token, login, token di 120 minuti, elenchi.
+  - Variabili d'ambiente dell'API: `ConnectionStrings__AcademyDb` (con `Gss Encryption Mode=Disable`), `Jwt__Key` nuova, `Jwt__ScadenzaMinuti` (senza vale 0 e il token scade subito), `Cors__Origini__0`, `TZ=Europe/Rome` (il container è in UTC e `DateTime.Today` sbaglierebbe giorno).
+  - Client: `wwwroot/appsettings.Production.json` punta all'API su Render; `dotnet run` in locale non lo legge (ambiente Development) e resta su `localhost:7036`.
+  - Restano: Static Site con rewrite `/*` → `/index.html`, `Cors__Origini__0` con l'indirizzo del client, poi README e `avvio-e-test.md`.
 
 **Modo di lavorare**
 
